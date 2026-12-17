@@ -1,0 +1,26 @@
+manifestVersion: 1
+name: "@aspec451/scheduling/duty-rotation"
+version: "2026.12.17.1"
+description: >
+  Work out who is on duty, chairs or hosts on a given date. Members take turns
+  in order on a repeating schedule: every N days or weeks, the same day each
+  month, or the nth weekday of the month ("third Thursday", "last Friday").
+  Several roles can be filled per occurrence, so a chair and assistant pair
+  rotates with each assistant chairing next time. Absences are covered by the
+  next member without shifting the rotation, overrides record one-off swaps,
+  and skipped dates use no turn. Methods: schedule, on_duty, next_turns. Pure
+  computation: no network access and no credentials
+license: Apache-2.0
+repository: "https://github.com/aspec451/swamp-extensions"
+models:
+  - scheduling/duty_rotation.ts
+additionalFiles:
+  - README.md
+  - LICENSE.md
+labels:
+  - scheduling
+  - rotation
+  - on-call
+  - rota
+  - meetings
+  - teams
