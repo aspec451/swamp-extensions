@@ -1,0 +1,24 @@
+manifestVersion: 1
+name: "@aspec451/scheduling/working-hours-overlap"
+version: "2026.12.17.1"
+description: >
+  Find when people in different time zones are all working at once. Each
+  person declares an IANA time zone, working hours and working days; the model
+  turns them into real UTC intervals over a date range and intersects them, so
+  daylight saving, half-hour zones and overnight shifts need no special
+  handling. Methods: group_overlap (windows when everyone selected is working,
+  a true group intersection) and pairwise (shared minutes for every pair,
+  lowest first). Pure computation: no network access and no credentials
+license: Apache-2.0
+repository: "https://github.com/aspec451/swamp-extensions"
+models:
+  - scheduling/working_hours_overlap.ts
+additionalFiles:
+  - README.md
+  - LICENSE.md
+labels:
+  - scheduling
+  - time-zones
+  - working-hours
+  - meetings
+  - teams
