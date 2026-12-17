@@ -1,0 +1,26 @@
+manifestVersion: 1
+name: "@aspec451/scheduling/cadence-tracker"
+version: "2026.12.17.1"
+description: >
+  Keep regular touchpoints from slipping: one-on-ones, customer check-ins,
+  system reviews, anything that should happen every so often. Declare subjects
+  with a cadence in days, log each touchpoint as it happens, and status lists
+  who has never been seen, who is overdue and who is due soon, the most urgent
+  first. The log is the model's own versioned swamp data, so it needs no
+  external store and any workflow can read it with CEL. Methods: log (many
+  touchpoints in one run), remove and status. No network access and no
+  credentials
+license: Apache-2.0
+repository: "https://github.com/aspec451/swamp-extensions"
+models:
+  - scheduling/cadence_tracker.ts
+additionalFiles:
+  - README.md
+  - LICENSE.md
+labels:
+  - scheduling
+  - cadence
+  - one-on-ones
+  - reminders
+  - check-ins
+  - teams
