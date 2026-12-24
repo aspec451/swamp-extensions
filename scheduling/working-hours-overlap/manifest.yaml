@@ -1,10 +1,11 @@
 manifestVersion: 1
 name: "@aspec451/scheduling/working-hours-overlap"
-version: "2026.12.17.1"
+version: "2026.12.24.1"
 description: >
   Find when people in different time zones are all working at once. Each
-  person declares an IANA time zone, working hours and working days; the model
-  turns them into real UTC intervals over a date range and intersects them, so
+  person declares an IANA time zone, working hours, breaks and working days;
+  the model turns them into real UTC intervals over a date range and intersects
+  them, so
   daylight saving, half-hour zones and overnight shifts need no special
   handling. Methods: group_overlap (windows when everyone selected is working,
   a true group intersection) and pairwise (shared minutes for every pair,

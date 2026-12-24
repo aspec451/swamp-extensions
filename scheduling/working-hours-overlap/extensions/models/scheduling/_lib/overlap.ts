@@ -24,6 +24,14 @@ export interface Interval {
   end: number;
 }
 
+/** A daily pause in a person's working hours, e.g. lunch. */
+export interface Break {
+  /** Start of the break, "HH:MM" local. */
+  start: string;
+  /** End of the break, "HH:MM" local; before `start` means it runs past midnight. */
+  end: string;
+}
+
 /** One person's working pattern, with every default already applied. */
 export interface ResolvedPerson {
   /** Identifier the caller uses to select this person. */
@@ -38,6 +46,8 @@ export interface ResolvedPerson {
   end: string;
   /** Working days of the week, 0 = Sunday … 6 = Saturday. */
   workdays: number[];
+  /** Pauses taken out of every working day. */
+  breaks: Break[];
   /** Local dates this person does not work. */
   daysOff: string[];
 }
@@ -71,6 +81,43 @@ export function intersect(a: Interval[], b: Interval[]): Interval[] {
   return out;
 }
 
+/** The parts of `from` that no interval in `remove` covers. */
+export function subtract(from: Interval[], remove: Interval[]): Interval[] {
+  let left = normalise(from);
+  for (const r of remove) {
+    left = left.flatMap((i) =>
+      [
+        { start: i.start, end: Math.min(i.end, r.start) },
+        { start: Math.max(i.start, r.end), end: i.end },
+      ].filter((piece) => piece.end > piece.start)
+    );
+  }
+  return left;
+}
+
+/**
+ * A person's breaks as UTC intervals around the shift that starts on `date`.
+ *
+ * Each break is placed on the day before, the day itself and the day after:
+ * a shift that crosses midnight can hold a break on either date, and a break
+ * that crosses midnight can reach into a shift from the evening before.
+ * Placements outside the shift are harmless, since they are only subtracted.
+ */
+function breakIntervals(person: ResolvedPerson, date: string): Interval[] {
+  return person.breaks.flatMap((b) => {
+    const startMin = parseHhMm(b.start);
+    let endMin = parseHhMm(b.end);
+    if (endMin <= startMin) endMin += 24 * 60;
+    return [-1, 0, 1].map((shift) => {
+      const d = addDays(date, shift);
+      return {
+        start: zonedToUtc(d, startMin, person.timeZone),
+        end: zonedToUtc(d, endMin, person.timeZone),
+      };
+    });
+  });
+}
+
 /** Total length of a normalised interval set, in whole minutes. */
 export function totalMinutes(intervals: Interval[]): number {
   return Math.round(
@@ -79,7 +126,7 @@ export function totalMinutes(intervals: Interval[]): number {
 }
 
 /**
- * A person's working intervals that fall inside `range`.
+ * A person's working intervals that fall inside `range`, breaks removed.
  *
  * Local dates are generated with a two-day margin on each side so that a
  * zone far from the display zone, or a shift that crosses midnight, still
@@ -109,7 +156,9 @@ export function workingIntervals(
       start: Math.max(start, range.start),
       end: Math.min(end, range.end),
     };
-    if (clipped.end > clipped.start) out.push(clipped);
+    if (clipped.end > clipped.start) {
+      out.push(...subtract([clipped], breakIntervals(person, d)));
+    }
   }
   return normalise(out);
 }
