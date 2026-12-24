@@ -2,9 +2,10 @@
  * Working Hours Overlap — when do several people's working days coincide?
  *
  * Each person declares an IANA time zone, a start and end time, and the days
- * of the week they work. The model turns those into real UTC intervals over a
- * date range and intersects them, so daylight-saving changes, half-hour
- * zones and shifts that cross midnight come out right with no special cases.
+ * of the week they work, plus any daily breaks. The model turns those into
+ * real UTC intervals over a date range and intersects them, so daylight-saving
+ * changes, half-hour zones and shifts that cross midnight come out right with
+ * no special cases.
  *
  * Two methods: `group_overlap` finds the windows when *everyone* selected is
  * working at once (a true group intersection, not a chain of pairs), and
@@ -24,6 +25,7 @@ import {
   isDate,
   isHhMm,
   isTimeZone,
+  parseHhMm,
   todayIn,
 } from "./_lib/dates.ts";
 import {
@@ -51,6 +53,19 @@ const IsoDate = z.string().refine(isDate, {
   message: 'Expected a calendar date "YYYY-MM-DD"',
 });
 const Weekdays = z.array(z.number().int().min(0).max(6));
+const BreakSchema = z.object({
+  start: HhMm.describe("Start of the break (local HH:MM)"),
+  end: HhMm.describe(
+    "End of the break (local HH:MM). Before `start` means the break runs " +
+      "past midnight.",
+  ),
+}).refine(
+  // A bad time is already reported by HhMm; parsing it here would throw.
+  (b) =>
+    !isHhMm(b.start) || !isHhMm(b.end) ||
+    parseHhMm(b.start) % 1440 !== parseHhMm(b.end) % 1440,
+  { message: "A break must start and end at different times" },
+);
 const Label = z.string().regex(/^[a-z0-9][a-z0-9-]{0,47}$/, {
   message: "Label must be lowercase letters, digits and hyphens (max 48)",
 });
@@ -79,6 +94,10 @@ const PersonSchema = z.object({
   workdays: Weekdays.optional().describe(
     "Days of the week worked, 0 = Sunday … 6 = Saturday",
   ),
+  breaks: z.array(BreakSchema).optional().describe(
+    "Daily breaks, e.g. lunch, taken out of the working hours. Replaces " +
+      "`defaultBreaks`; use [] for no breaks.",
+  ),
   daysOff: z.array(IsoDate).optional().describe(
     "Local dates this person does not work (leave, holidays)",
   ),
@@ -96,6 +115,9 @@ const GlobalArgsSchema = z.object({
   ),
   defaultWorkdays: Weekdays.default([1, 2, 3, 4, 5]).describe(
     "Working days for anyone who does not set `workdays` (Monday–Friday)",
+  ),
+  defaultBreaks: z.array(BreakSchema).default([]).describe(
+    "Daily breaks for anyone who does not set `breaks`, on their own clock",
   ),
   displayTimeZone: z.string().default("UTC").describe(
     "Zone used for the date range and for each window's display times",
@@ -249,6 +271,7 @@ function select(g: GlobalArgs, ids: string[] | undefined): Selection {
         start: p.start ?? g.defaultStart,
         end: p.end ?? g.defaultEnd,
         workdays: p.workdays ?? g.defaultWorkdays,
+        breaks: p.breaks ?? g.defaultBreaks,
         daysOff: p.daysOff ?? [],
       });
     }
@@ -287,8 +310,18 @@ function skipSummary(skipped: Selection["skipped"]): string {
 /** Working-hours overlap model: group and pairwise overlap across zones. */
 export const model = {
   type: "@aspec451/scheduling/working-hours-overlap",
-  version: "2026.12.17.1",
+  version: "2026.12.24.1",
   globalArguments: GlobalArgsSchema,
+
+  upgrades: [
+    {
+      toVersion: "2026.12.24.1",
+      description:
+        "Add optional `breaks` per person and `defaultBreaks`. Both default " +
+        "to no breaks, so existing instances compute the same overlap.",
+      upgradeAttributes: (old: Record<string, unknown>) => old,
+    },
+  ],
 
   resources: {
     groupOverlap: {
@@ -310,8 +343,8 @@ export const model = {
     group_overlap: {
       description:
         "Find the windows in a date range when everyone selected is working " +
-        "at once. People without a usable time zone are listed under " +
-        "`skipped` and `complete` is false.",
+        "at once and no one is on a break. People without a usable time " +
+        "zone are listed under `skipped` and `complete` is false.",
       arguments: GroupArgsSchema,
       execute: async (
         args: z.infer<typeof GroupArgsSchema>,

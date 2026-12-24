@@ -250,6 +250,156 @@ Deno.test("arguments reject bad dates, times and ranges", () => {
 });
 
 // ---------------------------------------------------------------------------
+// breaks
+// ---------------------------------------------------------------------------
+
+/** One day of windows for a single person, as [displayStart, displayEnd]. */
+async function dayOf(person: Record<string, unknown>, from = MONDAY) {
+  const { data } = await runGroup(
+    { from, days: 1, minMinutes: 1 },
+    { people: [{ id: "p", timeZone: "UTC", ...person }] },
+  );
+  return data.windows.map((w: any) => [w.displayStart, w.displayEnd]);
+}
+
+Deno.test("a break splits the day and is left out of the total", async () => {
+  const { data } = await runGroup(
+    { from: MONDAY, days: 1, ids: ["alice", "bob"] },
+    {
+      people: [
+        { ...PEOPLE[0], breaks: [{ start: "10:00", end: "10:45" }] },
+        PEOPLE[1],
+      ],
+    },
+  );
+  // Shared 14:00–17:00Z, minus Alice's break at 15:00–15:45Z.
+  assertEquals(
+    data.windows.map((w: any) => [w.displayStart, w.displayEnd]),
+    [["14:00", "15:00"], ["15:45", "17:00"]],
+  );
+  assertEquals(data.totalMinutes, 135);
+  assertEquals(data.daysWithOverlap, 1);
+});
+
+Deno.test("a break keeps its local time when the clocks change", async () => {
+  // New York moves to UTC-4 on 2026-03-08; Sao Paulo stays at UTC-3.
+  const g = {
+    displayTimeZone: "America/New_York",
+    people: [
+      { id: "ny", timeZone: "America/New_York", start: "08:00" },
+      {
+        id: "sp",
+        timeZone: "America/Sao_Paulo",
+        start: "08:00",
+        breaks: [{ start: "12:00", end: "13:00" }],
+      },
+    ],
+  };
+  const spans = async (from: string) =>
+    (await runGroup({ from, days: 1 }, g)).data.windows.map((
+      w: any,
+    ) => [w.displayStart, w.displayEnd]);
+  assertEquals(await spans("2026-03-06"), [["08:00", "10:00"], [
+    "11:00",
+    "15:00",
+  ]]);
+  assertEquals(await spans("2026-03-09"), [["08:00", "11:00"], [
+    "12:00",
+    "16:00",
+  ]]);
+});
+
+Deno.test("several, overlapping and edge breaks are all removed", async () => {
+  assertEquals(
+    await dayOf({
+      breaks: [
+        { start: "12:30", end: "13:30" },
+        { start: "12:00", end: "13:00" },
+        { start: "08:30", end: "09:15" }, // over the start of the day
+        { start: "16:45", end: "17:30" }, // over the end of the day
+        { start: "19:00", end: "20:00" }, // outside the day
+      ],
+    }),
+    [["09:15", "12:00"], ["13:30", "16:45"]],
+  );
+  // A break that covers the whole day leaves nothing.
+  assertEquals(
+    await dayOf({ breaks: [{ start: "08:00", end: "18:00" }] }),
+    [],
+  );
+});
+
+Deno.test("breaks land on the right side of midnight", async () => {
+  const night = { start: "22:00", end: "06:00" };
+  const TUESDAY = "2026-01-13";
+  // After midnight, in the shift that began on Monday.
+  assertEquals(
+    await dayOf(
+      { ...night, breaks: [{ start: "02:00", end: "03:00" }] },
+      TUESDAY,
+    ),
+    [["00:00", "02:00"], ["03:00", "06:00"], ["22:00", "24:00"]],
+  );
+  // A break that itself crosses midnight.
+  const crossing = [{ start: "23:30", end: "00:30" }];
+  assertEquals(
+    await dayOf({ ...night, breaks: crossing }, TUESDAY),
+    [["00:30", "06:00"], ["22:00", "23:30"]],
+  );
+  // It also reaches into a shift that starts at midnight.
+  assertEquals(
+    await dayOf({ start: "00:00", end: "08:00", breaks: crossing }, TUESDAY),
+    [["00:30", "08:00"]],
+  );
+});
+
+Deno.test("defaultBreaks applies unless a person sets breaks", async () => {
+  const run = (breaks?: unknown[]) =>
+    runGroup({ from: MONDAY, days: 1 }, {
+      defaultBreaks: [{ start: "12:00", end: "13:00" }],
+      people: [{ id: "p", timeZone: "UTC", breaks }],
+    }).then((r) => r.data.totalMinutes);
+  assertEquals(await run(), 420);
+  assertEquals(await run([]), 480);
+  assertEquals(await run([{ start: "12:00", end: "12:30" }]), 450);
+});
+
+Deno.test("minMinutes applies to the pieces a break leaves", async () => {
+  const { data } = await runGroup({ from: MONDAY, days: 1 }, {
+    people: [{
+      id: "p",
+      timeZone: "UTC",
+      breaks: [{ start: "09:20", end: "10:00" }],
+    }],
+  });
+  assertEquals(data.windows.length, 1);
+  assertEquals(data.windows[0].displayStart, "10:00");
+});
+
+Deno.test("pairwise leaves breaks out of the shared minutes", async () => {
+  const data = await runPairwise({ from: MONDAY, days: 1 }, {
+    people: [
+      { ...PEOPLE[0], breaks: [{ start: "10:00", end: "11:00" }] },
+      PEOPLE[1],
+    ],
+  });
+  assertEquals(data.pairs[0].minutes, 120);
+  assertEquals(data.pairs[0].daysWithOverlap, 1);
+});
+
+Deno.test("breaks reject bad and zero-length times", () => {
+  const ok = (start: string, end: string) =>
+    model.globalArguments.safeParse({
+      people: [{ id: "a", breaks: [{ start, end }] }],
+    }).success;
+  assertEquals(ok("12:00", "13:00"), true);
+  assertEquals(ok("23:30", "00:30"), true);
+  assertEquals(ok("12:00", "12:00"), false);
+  assertEquals(ok("12:00", "25:00"), false);
+  assertEquals(ok("noon", "13:00"), false);
+});
+
+// ---------------------------------------------------------------------------
 // pairwise
 // ---------------------------------------------------------------------------
 
