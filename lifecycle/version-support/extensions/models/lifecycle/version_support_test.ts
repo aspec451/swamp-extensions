@@ -345,6 +345,14 @@ Deno.test("release matching", () => {
   assertEquals(match("4", names), null);
   // A shorter form of a listed release beats a bare release of another.
   assertEquals(match("4 R2", ["4", "4-r2-sp1"]), "4-r2-sp1");
+  // "5.6" is 5-6 when that is how it is named, not a longer form of 5.
+  assertEquals(match("5.6", ["5", "5-6"]), "5-6");
+  // A full label wins over the same text without its brackets.
+  const labelled = releases(["1", "1-b"]);
+  labelled[0].label = "1";
+  labelled[1].label = "1 (Type B)";
+  const full = matchRelease("1 (Type B)", product, labelled);
+  assertEquals("release" in full && full.release.name, "1-b");
   // Whole numbers only.
   assertEquals(match("6.1", ["6.10"]), null);
   assertEquals(match("6.10", ["6.1"]), null);

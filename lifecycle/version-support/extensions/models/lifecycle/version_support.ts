@@ -257,6 +257,10 @@ async function check(
   const asOf = args.asOf ?? new Date().toISOString().slice(0, 10);
   const warnDays = args.warnDays ?? context.globalArgs.warnDays;
   const custom = customSources(context.globalArgs.products);
+  context.logger.info("Checking {count} items for support on {asOf}", {
+    count: args.items.length,
+    asOf,
+  });
 
   // Custom products come first, so they win over a public one of that name.
   let sources = custom;

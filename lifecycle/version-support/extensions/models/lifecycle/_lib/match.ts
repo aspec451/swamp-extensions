@@ -110,8 +110,20 @@ export function matchRelease(
     keys: keysOf(release, product),
   }));
 
-  let found = keyed.filter((k) => normalize(k.release.name) === wanted);
+  // The full label can say more than its key, e.g. "3.1 (Extended)".
+  const plain = version.trim().toLowerCase();
+  let found = keyed.filter((k) => k.release.label.toLowerCase() === plain);
+  if (!found.length) {
+    found = keyed.filter((k) => normalize(k.release.name) === wanted);
+  }
   if (!found.length) found = keyed.filter((k) => k.keys.includes(wanted));
+  if (!found.length) {
+    // Some releases are named "5-6" for version 5.6.
+    const dashed = wanted.replaceAll(".", "-");
+    found = keyed.filter((k) =>
+      k.keys.some((key) => key.replaceAll(".", "-") === dashed)
+    );
+  }
   if (!found.length) {
     found = keyed.filter((k) =>
       k.keys.some((key) =>
