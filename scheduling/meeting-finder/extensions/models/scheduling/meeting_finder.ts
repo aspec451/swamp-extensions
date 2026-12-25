@@ -197,6 +197,9 @@ const MeetingArgs = {
   ),
 };
 
+/** Start-time steps that divide an hour into whole parts people use. */
+const STEPS = [5, 10, 15, 30, 60];
+
 const FindArgsSchema = z.object({
   ...MeetingArgs,
   from: IsoDate.optional().describe(
@@ -205,13 +208,14 @@ const FindArgsSchema = z.object({
   days: z.number().int().min(1).max(31).default(7).describe(
     "Number of days to search",
   ),
-  stepMinutes: z.union([
-    z.literal(5),
-    z.literal(10),
-    z.literal(15),
-    z.literal(30),
-    z.literal(60),
-  ]).default(15).describe("Start times to try, in minutes past the hour"),
+  // A plain integer, not a union of literals: swamp converts `--input
+  // stepMinutes=5` to a number only when the schema states one type.
+  stepMinutes: z.number().int().min(5).max(60).refine(
+    (n) => STEPS.includes(n),
+    "must be 5, 10, 15, 30 or 60",
+  ).default(15).describe(
+    "Start times to try, in minutes past the hour: 5, 10, 15, 30 or 60",
+  ),
   limit: z.number().int().min(1).max(100).default(10).describe(
     "Most times to return",
   ),

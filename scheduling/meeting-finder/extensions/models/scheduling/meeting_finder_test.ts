@@ -7,11 +7,13 @@ import {
   assertEquals,
   assertRejects,
   assertStringIncludes,
+  assertThrows,
 } from "jsr:@std/assert@1";
 import {
   createModelTestContext,
   withMockedFetch,
 } from "@systeminit/swamp-testing";
+import { z } from "npm:zod@4";
 import { model } from "./meeting_finder.ts";
 import {
   fetchCalendars,
@@ -679,6 +681,31 @@ Deno.test("bad input fails with a clear message", async () => {
   ];
   for (const [args, message, globals] of cases) {
     await assertRejects(() => check(args, {}, globals), Error, message);
+  }
+});
+
+Deno.test("every argument has one JSON type, so key=value input works", () => {
+  for (const name of ["find_times", "check_time"] as const) {
+    const schema = z.toJSONSchema(model.methods[name].arguments, {
+      io: "input",
+    });
+    for (const [arg, spec] of Object.entries(schema.properties ?? {})) {
+      const type = (spec as { type?: unknown }).type;
+      assertEquals(typeof type, "string", `${name}.${arg} has no single type`);
+    }
+  }
+});
+
+Deno.test("stepMinutes takes only the listed steps", () => {
+  const { arguments: args } = model.methods.find_times;
+  for (const stepMinutes of [5, 10, 15, 30, 60]) {
+    assertEquals(
+      args.parse({ required: ["a"], stepMinutes }).stepMinutes,
+      stepMinutes,
+    );
+  }
+  for (const stepMinutes of [0, 7, 20, 45, 120]) {
+    assertThrows(() => args.parse({ required: ["a"], stepMinutes }));
   }
 });
 
