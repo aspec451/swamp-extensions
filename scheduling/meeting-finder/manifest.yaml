@@ -1,0 +1,27 @@
+manifestVersion: 1
+name: "@aspec451/scheduling/meeting-finder"
+version: "2026.12.24.1"
+description: >
+  Find a meeting time everyone can really attend, and a room for it. Checks each
+  person's working hours, breaks and days off on their own clock, then Outlook
+  free/busy through Microsoft Graph, then which rooms are free, and says who is
+  lost and why when nothing fits. Methods: bootstrap, find_times (search a date
+  range, best first) and check_time (test one time or a whole recurring series
+  across clock changes). Read-only: it books nothing and notifies nobody. Signs
+  in as you with a device code and delegated Calendars.ReadBasic, so there is no
+  client secret, and event subjects and locations are never stored
+license: Apache-2.0
+repository: "https://github.com/aspec451/swamp-extensions"
+models:
+  - scheduling/meeting_finder.ts
+additionalFiles:
+  - README.md
+  - LICENSE.md
+labels:
+  - scheduling
+  - meetings
+  - rooms
+  - calendar
+  - outlook
+  - microsoft365
+  - time-zones
