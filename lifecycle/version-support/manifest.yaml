@@ -1,0 +1,29 @@
+manifestVersion: 1
+name: "@aspec451/lifecycle/version-support"
+version: "2026.12.24.1"
+description: >
+  Turn an inventory into an upgrade list. Give it what you run, from any swamp
+  data or by hand, and it matches each version to its end-of-support date and
+  ranks what needs upgrading first. Dates come from endoflife.date for about 490
+  products, and from your own configuration for anything it does not cover.
+  Versions that cannot be matched are listed with the reason, never counted as
+  supported. Method: check, which can also look ahead to a future date for
+  planning. Includes a Markdown report. Read-only, no credentials, and nothing
+  about what you run is sent out: it downloads the whole public list instead
+license: Apache-2.0
+repository: "https://github.com/aspec451/swamp-extensions"
+models:
+  - lifecycle/version_support.ts
+reports:
+  - lifecycle/version_support_report.ts
+additionalFiles:
+  - README.md
+  - LICENSE.md
+labels:
+  - lifecycle
+  - end-of-life
+  - end-of-support
+  - inventory
+  - upgrades
+  - compliance
+  - versions
